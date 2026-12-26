@@ -1,0 +1,24 @@
+{
+  "source": "/home/hatch/workspace/sqli-1b/dataset-v16/train_sft_frtext.jsonl",
+  "n_cas": 600,
+  "labels": {
+    "negatif": 200,
+    "positif": 200,
+    "incertain": 200
+  },
+  "types": {
+    "aucun": 200,
+    "union": 78,
+    "incertain": 200,
+    "time": 24,
+    "boolean": 41,
+    "error": 34,
+    "second-order": 23
+  },
+  "caracteres": 3331490,
+  "tokens_estimes": 1110496,
+  "chunks_512_estimes": 2168,
+  "sha256_corpus": "0f26ff9bda4a7b481714fc570386dc0897a95cde5c79c85a0111e21e4c2176d4",
+  "ids_sha256": "437908e971113f05fa9cd950bb8d2155314c690789ab753cfde399430bb80d7b",
+  "anti_leak": "train uniquement, aucun eval/benchmark"
+}
