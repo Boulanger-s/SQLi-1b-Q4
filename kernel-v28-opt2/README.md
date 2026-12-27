@@ -37,24 +37,24 @@ Mémoire logits dense batch8×512 : 5,80 Gio estimés (fp32+grad+fp16),
 config batch8×2 seq512 déjà tenue par le run v16 sur T4 ; batch16
 OOM documenté dans `../kernel-v28-opt/output/`.
 
-## Lancement (uniquement à partir du 2026-12-26 08:00, décision Célian)
+## Lancement (uniquement à partir du 2026-12-26 08:00, décision le mainteneur)
 Pilote A/B si on veut la référence v28 à 500 steps, ou run complet
 si v30 perd le pilote. Un seul entraînement GPU à la fois, contrôle
 statut 10 min après lancement.
 
 ```bash
-cd ~/workspace/sqli-1b/kernel-v28-opt2 && python3 make_pilot_kernel.py && \
-python3 ~/workspace/custom-connectors/custom.kaggle/bin/kaggle_kernel.py kernel-push \
-  --slug azertyqwertyyyyyyy/sqli-1b-train-v28-opt2-pilot \
+cd kernel-v28-opt2 && python3 make_pilot_kernel.py && \
+python3 custom-connectors/custom.kaggle/bin/kaggle_kernel.py kernel-push \
+  --slug <kaggle-owner>/sqli-1b-train-v28-opt2-pilot \
   --title "sqli 1b train v28 opt2 pilot" \
-  --code ~/workspace/sqli-1b/kernel-v28-opt2/kernel_v28_opt2_pilot.py \
+  --code kernel-v28-opt2/kernel_v28_opt2_pilot.py \
   --kernel-type script \
-  --dataset azertyqwertyyyyyyy/sqli-1b-dataset-v16 \
+  --dataset <kaggle-owner>/sqli-1b-dataset-v16 \
   --gpu --internet --confirm-private
 ```
 
 Run complet : `python3 make_pilot_kernel.py --full`, slug
-`azertyqwertyyyyyyy/sqli-1b-train-v28-opt2`, code
+`<kaggle-owner>/sqli-1b-train-v28-opt2`, code
 `kernel_v28_opt2_full.py`, même dataset.
 
 ## Tests locaux (2026-12-26, aucun GPU)

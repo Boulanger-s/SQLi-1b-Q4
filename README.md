@@ -1,82 +1,106 @@
-# SQLi-1B — benchmark comparatif modèles externes (économe)
+# SQLi-1B — l'analyseur d'injection SQL qui tient dans 1,2 Go
 
-Comparer des modèles externes en accès **gratuit** au SQLi-1B local, sur
-**le même benchmark dur** et avec **le même scorer** que les variantes
-locales (`../benchmark-v2/score_benchmark.py`, hard scoring FP ×3).
-Aucun appel externe n'est lancé par ce dossier : les prompt packs sont
-prêts à coller, l'ingestion et le scoring sont locaux.
+**Un modèle de langage spécialisé, local et en français, qui lit des preuves
+d'injection SQL et rend un verdict structuré. Pas un chatbot généraliste :
+un scalpel.**
 
-## Benchmarks (gold gelés, ne pas modifier)
+La plupart des outils d'analyse de sécurité exigent un cloud, une clé API et
+l'envoi de vos preuves à un tiers. SQLi-1B fait l'inverse : 1,5 milliard de
+paramètres, un fichier GGUF de moins de 1,2 Go, qui tourne sur un CPU
+ordinaire, hors ligne, et répond toujours dans le même format lisible en
+9 sections.
 
-| Bench | Gold | Cas | Rôle |
-|---|---|---|---|
-| `v2` | `../dataset-v2/benchmark.jsonl` (sha256 `2903f37b…`) | 600 (200/200/200) | **principal** : comparable aux variantes v06–v09 |
-| `v3` | `../benchmark-v3/benchmark_900.jsonl` (sha256 `0ca2b65d…`) | 900 (300/300/300), formats bruts log/headers/JSON | **confirmation** : plus dur, réservé aux finalistes |
+## Ce qu'il fait
 
-Les prompt packs ne contiennent que `id` + `input`
-(endpoint/method/param/context/db_suspected/observed) : labels, types,
-familles et pièges sont retirés à la génération, qui échoue si un champ
-gold subsiste (`make_prompt_packs.py`, manifest avec sha256 par lot).
+À partir d'un cas d'observation (requête de contrôle, requête de test,
+réponses observées), le modèle produit une analyse en français structurée :
 
-## Plan économe (ne pas tout faire passer à tout le monde)
+1. **Verdict** — positif, négatif ou incertain
+2. **Type** — union, boolean, error, time, second-order…
+3. **Preuve décisive** — l'élément qui tranche, cité
+4. **Raisonnement** — pourquoi cette preuve conclut, ou non
+5. **Signaux trompeurs écartés** — les leurres présents dans le cas
+6. **Impact potentiel** — ce que la faille permettrait, en labo
+7. **Confiance** — et ce qui la ferait changer
+8. **Prochaine vérification** — le test qui lèverait le doute
+9. **Correctif** — la remédiation recommandée
 
-1. **Pilote — 1 lot** (`prompt-packs/v2-600/batch-001.txt`, 25 cas) par
-   candidat : format JSONL tenu ? couverture 25/25 ? temps par lot ?
-   Un candidat qui tronque ou bavarde malgré le prompt strict est écarté
-   ou noté tel quel — pas de prompt sur mesure pour le sauver.
-   Si le pilote est propre, il compte comme lot 1 du run complet
-   (ne pas le relancer : pas de cherry-picking).
-2. **Run v2 complet — 24 lots de 25** pour les candidats retenus
-   (voir `MODELES_CANDIDATS.md`, priorité Gemini / Duck.ai d'abord).
-   Étaler sur plusieurs jours si le quota gratuit l'exige plutôt que payer.
-3. **Run v3 — 36 lots** uniquement pour les **2–3 meilleurs v2** + le
-   SQLi-1B local. C'est le test de confirmation, pas un second tour complet.
-4. **Lecture** : d'abord FP (taux sur vrais négatifs) et label/balanced,
-   puis type sur vrais positifs, format exact, et enfin coût/temps.
-   Un modèle externe ne « gagne » que s'il bat le local **et** la baseline
-   règles sur FP + label, à coût/temps soutenables. Rappel : les externes
-   sont en zéro-shot avec le prompt du pack, le local est fine-tuné —
-   l'écart mesure l'intérêt du fine-tuning, pas une vérité absolue.
+Le format fixe rend les réponses comparables, scorables automatiquement et
+intégrables à une chaîne d'outils, sans parsing fragile.
 
-## Procédure par modèle
+## Résultats mesurés
 
-```bash
-cd ~/workspace/sqli-1b/compare-models
-# 1. coller chaque prompt-packs/v2-600/batch-*.txt dans l'interface,
-#    sauvegarder les réponses brutes (une par lot ou concaténées) :
-#    predictions/raw/<modele>_v2.txt
-# 2. ingérer + scorer + mettre à jour le tableau :
-python3 ingest_predictions.py --benchmark v2 \
-  --model gemini-<version-affichée> \
-  --access "Gemini web (compte Google, gratuit)" \
-  --cost-eur 0 --duration-min 95 --batches 24 --retries 1 \
-  predictions/raw/gemini_v2.txt
-# 3. lire results/results.md et results/<modele>__v2__report.md
-```
+Évaluation interne sur 600 cas tenus à l'écart de l'entraînement
+(200 positifs, 200 négatifs, 200 incertains) :
 
-L'ingestion tolère ``` et prose autour du JSONL mais **mesure** l'écart
-(fences, lignes non-JSON, doublons, inconnus, manquantes →
-`predictions/<modele>__<bench>.ingestion.json`) ; le fond (labels, types,
-champs manquants) n'est jamais corrigé avant scoring. `--strict` fait
-échouer si la couverture n'est pas parfaite. Régénérer les packs (autre
-taille de lot) : `python3 make_prompt_packs.py --batch-size 50` — mais
-alors **tous** les modèles repassent avec la même taille.
-
-## Fichiers
-
-| Fichier | Rôle |
+| Métrique | Score |
 |---|---|
-| `prompt_template.txt` | prompt unique (règles, vocabulaire fermé, JSONL strict) |
-| `make_prompt_packs.py` | génère les lots inputs-only + manifest sha256 |
-| `prompt-packs/v2-600/`, `v3-900/` | 24 + 36 lots de 25 (`.txt` à coller, `.inputs.jsonl` de contrôle) |
-| `MODELES_CANDIDATS.md` | tableau des accès gratuits visés + règles d'équité |
-| `ingest_predictions.py` | ingestion réponses brutes → scoring → tableau |
-| `predictions/raw/` | réponses brutes collées (à remplir, un fichier par run) |
-| `predictions/<modele>__<bench>.jsonl` | prédictions propres scorées |
-| `results/results.csv` / `results.md` | tableau comparatif modèle/accès/coût/temps/label/type/format/FP |
-| `results/RESULTS_TEMPLATE.md` | colonnes et définitions du tableau |
-| `results/<modele>__<bench>__report.md` | rapport dur complet du scorer |
-| `tests/test_ingest.py` | tests d'ingestion (prose/fences/doublons/inconnus) |
+| Verdict exact | **600/600 (100 %)** |
+| Type exact (cas positifs) | **200/200 (100 %)** |
+| Format 9 sections | **600/600 (100 %)** |
+| Faux positifs | **0/400** |
 
-Étalon déjà ingéré : `baseline-regles` sur v3 (script local, 0 €) —
-voir `results/results.md`. Aucun modèle externe n'a encore été lancé.
+Ces chiffres sont réels et reproductibles avec le code de scoring du dépôt,
+mais ils portent sur un jeu d'évaluation interne synthétique : ils prouvent
+que le modèle maîtrise le format et la logique de preuve sur des cas
+compacts et lisibles, pas encore une généralisation au terrain. Voir
+« Limites » ci-dessous — c'est écrit franchement, pas en petits caractères.
+
+## Formats disponibles
+
+Quantifications GGUF produites et vérifiées (tailles et SHA256 contrôlés) :
+
+| Format | Taille | Usage |
+|---|---|---|
+| Q4_K_M + imatrix | 0,99 Go | vitesse maximale, petites machines |
+| Q5_K_M | 1,13 Go | équilibre qualité/taille |
+| Q5_K_M + imatrix | 1,13 Go | recommandé |
+| Q6 mixte + imatrix | 1,16 Go | qualité maximale sous 1,2 Go |
+
+Compatible llama.cpp, LM Studio, Ollama et tout runtime GGUF. Aucune donnée
+ne quitte la machine.
+
+## Cas d'usage
+
+- **Labos et CTF** : analyser des preuves d'injection dans un environnement
+  d'entraînement, apprendre à distinguer preuve décisive et leurre.
+- **Audit autorisé** : trier et documenter des observations recueillies dans
+  un périmètre écrit et autorisé, avec un format de rapport constant.
+- **Formation** : montrer, cas par cas, pourquoi un signal conclut ou non.
+- **Recherche** : base de départ pour des micro-modèles spécialisés
+  composables (un modèle étroit par classe de faille, routés par un
+  orchestrateur déterministe).
+
+## Limites, franchement
+
+- Entraîné sur des cas synthétiques de labo au format compact : la
+  généralisation à des journaux longs, bruités ou obfusqués n'est pas
+  démontrée et fait l'objet des itérations en cours.
+- Aucun benchmark externe public n'a encore été passé ; aucun classement
+  comparatif n'est revendiqué.
+- C'est un analyseur de preuves, pas un scanner : il ne lance aucune requête
+  et ne remplace ni un test d'intrusion autorisé, ni le jugement humain.
+- À utiliser uniquement sur des systèmes que vous possédez ou pour lesquels
+  vous disposez d'une autorisation écrite.
+
+## Dans ce dépôt
+
+- `kernel-v30/`, `kernel-v28-opt2/` — scripts d'entraînement QLoRA
+  (base Qwen2.5-1.5B-Instruct), garde-fous anti-collapse, checkpoints.
+- `kernel-gguf-cpu/` — fusion de l'adapter et conversion GGUF sur CPU,
+  imatrix incluse.
+- `quantisation/` — pipeline et gates de quantification (taille, format,
+  faux positifs).
+- `benchmark-v2/` — scoring déterministe verdict/type/format/faux positifs.
+- `variants/` — matrice des variantes d'entraînement comparées.
+- `SPEC.md`, `MODEL_CARD.md` — spécification et carte du modèle.
+
+Le modèle, les datasets et les réponses de référence des benchmarks ne sont
+pas publiés dans ce dépôt.
+
+## Feuille de route
+
+- Jeu d'évaluation plus dur : types rééquilibrés, cas incertain contre
+  négatif piégeux, preuves plus longues et bruitées mais lisibles.
+- Confirmation sur benchmark externe gelé, en une seule passe.
+- Famille de micro-modèles spécialisés par classe de faille.

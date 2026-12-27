@@ -86,7 +86,7 @@ les cas pénalisés du rapport Markdown.
 ## Usage
 
 ```bash
-cd ~/workspace/sqli-1b/benchmark-v2
+cd benchmark-v2
 python3 score_benchmark.py GOLD.jsonl PREDICTIONS.jsonl \
     --out-json report.json --out-md report.md \
     --leak-check ../dataset-v1/train.jsonl --leak-check ../dataset-v1/eval.jsonl \

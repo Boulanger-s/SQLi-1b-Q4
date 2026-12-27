@@ -1,9 +1,17 @@
-# SQLi-1B-Q4 spec nuit
-- Base <=1.5B, privé strict, version nuit v0.6
-- Sortie texte libre FR (structurée lisible, pas JSON imposé à l'utilisateur final)
-- Contexte cible 16k > 8k > 4k > 2k (entraînement seq long par paliers)
-- Quant Q6 > Q5 > Q4, taille max 1.2 Go, vitesse max
-- Cibles: FP 0%, label >=98%
-- Priorité énorme extraction (preuve lab/autorisée), autres types aussi
-- Sources: synthétique > labs > writeups > tout légal
-- Benchmark public + modèle public plus tard seulement
+# SQLi-1B — spécification
+
+- Base : modèle open-weights de 1,5 milliard de paramètres maximum
+  (Qwen2.5-1.5B-Instruct), fine-tuning QLoRA.
+- Sortie : texte libre en français, structuré en 9 sections fixes
+  (verdict, type, preuve décisive, raisonnement, signaux écartés, impact,
+  confiance, prochaine vérification, correctif).
+- Contexte cible : 16k tokens en priorité, puis 8k, 4k, 2k.
+- Quantification : Q6 > Q5 > Q4, fichier final de 1,2 Go maximum,
+  vitesse d'inférence CPU maximale.
+- Cibles qualité : faux positifs vers 0 %, verdict exact ≥ 98 % sur
+  évaluation tenue à l'écart.
+- Priorité : détection des injections permettant l'extraction de données
+  (preuve de labo ou périmètre autorisé), autres types couverts.
+- Sources de données : cas synthétiques, labos réécrits, motifs de
+  writeups publics réécrits — uniquement des sources légales, aucun
+  endpoint réel, aucune donnée réelle.

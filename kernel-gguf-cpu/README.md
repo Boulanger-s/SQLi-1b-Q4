@@ -16,7 +16,7 @@ quota GPU.
 
 ## Entrées requises (dataset privé à créer au moment venu)
 
-Créer un dataset privé `azertyqwertyyyyyyy/sqli-1b-gguf-inputs`
+Créer un dataset privé `<kaggle-owner>/sqli-1b-gguf-inputs`
 contenant :
 
 ```
@@ -64,12 +64,12 @@ livrable. Variables d'environnement optionnelles : `MAX_HOURS`,
 ## et vérification de l'adapter pilote)
 
 ```bash
-python3 ~/workspace/custom-connectors/custom.kaggle/bin/kaggle_kernel.py kernel-push \
-  --slug azertyqwertyyyyyyy/sqli-1b-gguf-cpu \
+python3 custom-connectors/custom.kaggle/bin/kaggle_kernel.py kernel-push \
+  --slug <kaggle-owner>/sqli-1b-gguf-cpu \
   --title "sqli 1b gguf cpu" \
-  --code ~/workspace/sqli-1b/kernel-gguf-cpu/kernel_gguf_cpu.py \
+  --code kernel-gguf-cpu/kernel_gguf_cpu.py \
   --kernel-type script \
-  --dataset azertyqwertyyyyyyy/sqli-1b-gguf-inputs \
+  --dataset <kaggle-owner>/sqli-1b-gguf-inputs \
   --internet --confirm-private
 ```
 

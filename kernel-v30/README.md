@@ -59,7 +59,7 @@ Non testé : chemin GPU SparseTrainer (structure PeftModel), repli dense
 journalisé si l'accès base_model échoue — à vérifier au pilote 500 steps
 avec contrôle statut 10 min après lancement.
 
-## Pilote 2026-12-26 08:00 (choix Célian 🟥 : pilote puis run gagnant)
+## Pilote 2026-12-26 08:00 (choix validé : pilote puis run gagnant)
 Mode pilote par variables d'environnement, défaut run complet inchangé :
 - `PILOT=1` : plafond dur **500 steps**, éval interne réduite à **200 cas
   stratifiés** label/type (déterministe, comparable), split `eval` seul
@@ -77,13 +77,13 @@ se pousse via le fichier autonome généré `kernel_v30_pilot.py`
 
 Commande exacte de lancement (privé, dataset-v16, GPU + internet) :
 ```bash
-cd ~/workspace/sqli-1b/kernel-v30 && python3 make_pilot_kernel.py && \
-python3 ~/workspace/custom-connectors/custom.kaggle/bin/kaggle_kernel.py kernel-push \
-  --slug azertyqwertyyyyyyy/sqli-1b-train-v30-pilot \
+cd kernel-v30 && python3 make_pilot_kernel.py && \
+python3 custom-connectors/custom.kaggle/bin/kaggle_kernel.py kernel-push \
+  --slug <kaggle-owner>/sqli-1b-train-v30-pilot \
   --title "sqli 1b train v30 pilot" \
-  --code ~/workspace/sqli-1b/kernel-v30/kernel_v30_pilot.py \
+  --code kernel-v30/kernel_v30_pilot.py \
   --kernel-type script \
-  --dataset azertyqwertyyyyyyy/sqli-1b-dataset-v16 \
+  --dataset <kaggle-owner>/sqli-1b-dataset-v16 \
   --gpu --internet --confirm-private
 ```
 Contrôle statut 10 min après lancement (crash précoce/OOM), puis à la fin
@@ -104,7 +104,7 @@ réglage sur benchmark-v17.
 ### Enchaînement run complet
 Si v30 gagne : `python3 make_pilot_kernel.py --full` génère
 `kernel_v30_full.py` (préfixe `--train`, `PILOT`/`MAX_STEPS` retirés),
-à pousser en kernel privé `azertyqwertyyyyyyy/sqli-1b-train-v30` avec le
+à pousser en kernel privé `<kaggle-owner>/sqli-1b-train-v30` avec le
 même dataset, checkpoints 250, adapter avant éval, éval + benchmark complets.
 Si v28 gagne : relancer v28-opt2 batch 8×2 comme prévu. Dans les deux cas,
 un seul entraînement GPU à la fois, contrôle 10 min après lancement.
