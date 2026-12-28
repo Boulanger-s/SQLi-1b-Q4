@@ -37,13 +37,20 @@ def sha256(p):
 
 def verify_manifest(rel):
     d = ROOT / rel
-    lines = [l.split() for l in (d / "MANIFEST.sha256").read_text().splitlines() if l.strip()]
+    manifest = d / "MANIFEST.sha256"
+    if not manifest.exists():
+        check(f"manifest {rel}", False, "MANIFEST.sha256 absent")
+        return
+    lines = [l.split() for l in manifest.read_text().splitlines() if l.strip()]
     bad = [name for digest, name in lines if not (d / name).exists() or sha256(d / name) != digest]
     check(f"manifest {rel}", not bad, f"{len(lines) - len(bad)}/{len(lines)} fichiers" + (f" KO:{bad}" if bad else ""))
 
 
 def count_lines(rel):
-    with open(ROOT / rel, "rb") as f:
+    path = ROOT / rel
+    if not path.exists():
+        return
+    with path.open("rb") as f:
         return sum(1 for _ in f)
 
 

@@ -30,3 +30,10 @@ faux positifs 0/400.
 
 GGUF Q4_K_M, Q5_K_M (± imatrix) et Q6 mixte, tous sous 1,2 Go,
 compatibles llama.cpp / LM Studio / Ollama.
+
+## Disponibilité des artefacts
+
+Les poids entraînés, les datasets complets, les calques LoRA et les fichiers
+GGUF ne sont pas publiés dans ce dépôt. Le dépôt contient les scripts,
+mini-fixtures, gardes de qualité et protocoles nécessaires pour reproduire
+les expériences dans un environnement doté des données privées correspondantes.

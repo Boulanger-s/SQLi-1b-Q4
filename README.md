@@ -1,106 +1,137 @@
-# SQLi-1B — l'analyseur d'injection SQL qui tient dans 1,2 Go
+# SQLi-1B
 
-**Un modèle de langage spécialisé, local et en français, qui lit des preuves
-d'injection SQL et rend un verdict structuré. Pas un chatbot généraliste :
-un scalpel.**
+**Un micro-modèle de recherche, conçu pour lire des preuves d'injection SQL
+et produire une analyse structurée en français — entièrement hors ligne.**
 
-La plupart des outils d'analyse de sécurité exigent un cloud, une clé API et
-l'envoi de vos preuves à un tiers. SQLi-1B fait l'inverse : 1,5 milliard de
-paramètres, un fichier GGUF de moins de 1,2 Go, qui tourne sur un CPU
-ordinaire, hors ligne, et répond toujours dans le même format lisible en
-9 sections.
+SQLi-1B vise une base open-weights de 1,5 milliard de paramètres au maximum,
+une sortie en neuf sections fixes et des artefacts GGUF compatibles avec
+llama.cpp, Ollama et LM Studio. Le projet ne fournit pas de scanner, ne lance
+aucune requête et ne remplace pas un test d'intrusion autorisé.
 
-## Ce qu'il fait
+> **État du projet :** laboratoire de fine-tuning et de reproductibilité, pas
+> encore une distribution modèle prête pour la production. Les poids,
+> datasets complets et réponses benchmark ne sont pas publiés dans ce dépôt.
 
-À partir d'un cas d'observation (requête de contrôle, requête de test,
-réponses observées), le modèle produit une analyse en français structurée :
+## Ce qu'il produit
 
-1. **Verdict** — positif, négatif ou incertain
-2. **Type** — union, boolean, error, time, second-order…
-3. **Preuve décisive** — l'élément qui tranche, cité
-4. **Raisonnement** — pourquoi cette preuve conclut, ou non
-5. **Signaux trompeurs écartés** — les leurres présents dans le cas
-6. **Impact potentiel** — ce que la faille permettrait, en labo
-7. **Confiance** — et ce qui la ferait changer
-8. **Prochaine vérification** — le test qui lèverait le doute
-9. **Correctif** — la remédiation recommandée
+À partir d'une requête de contrôle, d'une requête de test et d'observations,
+le modèle doit rendre :
 
-Le format fixe rend les réponses comparables, scorables automatiquement et
-intégrables à une chaîne d'outils, sans parsing fragile.
+1. Verdict : positif, négatif ou incertain
+2. Famille d'injection
+3. Preuve décisive
+4. Raisonnement
+5. Signaux trompeurs écartés
+6. Impact potentiel
+7. Confiance et conditions de changement
+8. Prochaine vérification
+9. Correctif recommandé
 
-## Résultats mesurés
+Le format stable rend les réponses comparables et permet un scoring
+déterministe, tout en conservant une sortie lisible pour un humain.
 
-Évaluation interne sur 600 cas tenus à l'écart de l'entraînement
-(200 positifs, 200 négatifs, 200 incertains) :
+## Résultats à interpréter correctement
 
-| Métrique | Score |
+Les résultats internes rapportés portent sur des cas synthétiques tenus à
+l'écart de l'entraînement. Ils ne constituent pas un benchmark public ni une
+preuve de généralisation sur des applications réelles.
+
+| Résultat interne | Portée |
 |---|---|
-| Verdict exact | **600/600 (100 %)** |
-| Type exact (cas positifs) | **200/200 (100 %)** |
-| Format 9 sections | **600/600 (100 %)** |
-| Faux positifs | **0/400** |
+| Verdict exact : 600/600 | Évaluation synthétique |
+| Type exact sur positifs : 200/200 | Sous-échantillon synthétique |
+| Format neuf sections : 600/600 | Contrôle de structure |
+| Faux positifs : 0/400 | Sur les négatifs + incertains du jeu interne |
 
-Ces chiffres sont réels et reproductibles avec le code de scoring du dépôt,
-mais ils portent sur un jeu d'évaluation interne synthétique : ils prouvent
-que le modèle maîtrise le format et la logique de preuve sur des cas
-compacts et lisibles, pas encore une généralisation au terrain. Voir
-« Limites » ci-dessous — c'est écrit franchement, pas en petits caractères.
+Le benchmark externe unique reste une étape nécessaire avant toute
+affirmation de performance terrain.
 
-## Formats disponibles
+## Démarrer localement
 
-Quantifications GGUF produites et vérifiées (tailles et SHA256 contrôlés) :
+```bash
+# Scorer un benchmark
+cd benchmark-v2
+python3 score_benchmark.py GOLD.jsonl PREDICTIONS.jsonl \
+  --out-json report.json --out-md report.md --strict
 
-| Format | Taille | Usage |
-|---|---|---|
-| Q4_K_M + imatrix | 0,99 Go | vitesse maximale, petites machines |
-| Q5_K_M | 1,13 Go | équilibre qualité/taille |
-| Q5_K_M + imatrix | 1,13 Go | recommandé |
-| Q6 mixte + imatrix | 1,16 Go | qualité maximale sous 1,2 Go |
+# Tests unitaires disponibles
+python3 -m unittest discover -s benchmark-v2/tests -v
+python3 test_decision_pilote.py
+python3 kernel-v30/test_v30.py
+python3 kernel-v28-opt2/test_v28_opt2.py
+python3 kernel-gguf-cpu/test_kernel_gguf_cpu.py
+python3 quantisation/test_quantisation.py
+```
 
-Compatible llama.cpp, LM Studio, Ollama et tout runtime GGUF. Aucune donnée
-ne quitte la machine.
+Certains tests nécessitent des datasets privés ou des artefacts GGUF absents
+du dépôt. Ils passent alors en mode de vérification locale limitée.
 
-## Cas d'usage
+## Architecture du dépôt
 
-- **Labos et CTF** : analyser des preuves d'injection dans un environnement
-  d'entraînement, apprendre à distinguer preuve décisive et leurre.
-- **Audit autorisé** : trier et documenter des observations recueillies dans
-  un périmètre écrit et autorisé, avec un format de rapport constant.
-- **Formation** : montrer, cas par cas, pourquoi un signal conclut ou non.
-- **Recherche** : base de départ pour des micro-modèles spécialisés
-  composables (un modèle étroit par classe de faille, routés par un
-  orchestrateur déterministe).
+| Dossier | Responsabilité |
+|---|---|
+| `benchmark-v2/` | Scoring déterministe, rapports et garde-fous anti-leak |
+| `docs/` | Génération et documentation des datasets/benchmarks |
+| `variants/` | Expériences d'entraînement v06–v29 |
+| `kernel-v30/` | Variante pilote principale et protocole A/B |
+| `kernel-v28-opt2/` | Fallback dense corrigé pour comparaison |
+| `quantisation/` | Estimation, fusion, calibration, GGUF et gates |
+| `kernel-gguf-cpu/` | Fabrication GGUF autonome sur session CPU |
+| `tools/` | Unsloth, DPO, quantification comparative et tracking |
 
-## Limites, franchement
+## Protocole de décision
 
-- Entraîné sur des cas synthétiques de labo au format compact : la
-  généralisation à des journaux longs, bruités ou obfusqués n'est pas
-  démontrée et fait l'objet des itérations en cours.
-- Aucun benchmark externe public n'a encore été passé ; aucun classement
-  comparatif n'est revendiqué.
-- C'est un analyseur de preuves, pas un scanner : il ne lance aucune requête
-  et ne remplace ni un test d'intrusion autorisé, ni le jugement humain.
-- À utiliser uniquement sur des systèmes que vous possédez ou pour lesquels
-  vous disposez d'une autorisation écrite.
+1. Séparer train, dev, évaluation et benchmark avant toute expérience.
+2. Utiliser l'évaluation interne pour corriger le pipeline et calibrer.
+3. Comparer les candidats pilote sur les mêmes cas et les mêmes seeds.
+4. Lire les faux positifs avant le score global.
+5. N'exécuter le benchmark externe gelé qu'une fois par version gagnante.
+6. Quantifier seulement après le choix du modèle, jamais sur le benchmark.
 
-## Dans ce dépôt
+Le script `decision_pilote.py` applique les critères de passage v30/v28-opt2
+et classe le résultat en `V30_GAGNE`, `V28_OPT2`, `INCONCLUSIF` ou `BLOQUE`.
 
-- `kernel-v30/`, `kernel-v28-opt2/` — scripts d'entraînement QLoRA
-  (base Qwen2.5-1.5B-Instruct), garde-fous anti-collapse, checkpoints.
-- `kernel-gguf-cpu/` — fusion de l'adapter et conversion GGUF sur CPU,
-  imatrix incluse.
-- `quantisation/` — pipeline et gates de quantification (taille, format,
-  faux positifs).
-- `benchmark-v2/` — scoring déterministe verdict/type/format/faux positifs.
-- `variants/` — matrice des variantes d'entraînement comparées.
-- `SPEC.md`, `MODEL_CARD.md` — spécification et carte du modèle.
+```bash
+python3 decision_pilote.py meta_pilot.json \
+  --meta-opt2 meta_pilot_opt2.json
+```
 
-Le modèle, les datasets et les réponses de référence des benchmarks ne sont
-pas publiés dans ce dépôt.
+## Limites et usage autorisé
 
-## Feuille de route
+- Aucun cas réel ou endpoint live n'est inclus dans les données.
+- Les prompts synthétiques peuvent surestimer la robustesse au bruit réel.
+- Le modèle classe des preuves : il ne détecte pas automatiquement un réseau,
+  n'envoie aucune requête et ne remplace pas une validation humaine.
+- Utiliser uniquement les analyses sur des systèmes possédés ou explicitement
+  autorisés.
 
-- Jeu d'évaluation plus dur : types rééquilibrés, cas incertain contre
-  négatif piégeux, preuves plus longues et bruitées mais lisibles.
-- Confirmation sur benchmark externe gelé, en une seule passe.
-- Famille de micro-modèles spécialisés par classe de faille.
+## Recommandations techniques
+
+Ces améliorations sont prioritaires pour rendre le projet plus industriel :
+
+1. **CI légère et reproductible** : publier un workflow qui exécute les tests
+   CPU et compile tous les scripts, sans dépendre des datasets privés.
+2. **Packager les modules Python** : remplacer les imports par chemin
+   ad hoc par un package installable (`pyproject.toml`) et des CLI cohérentes.
+3. **Typage minimal des métadonnées** : modèles Pydantic/dataclasses pour
+   valider les champs `eval_scores`, les seuils et les métadonnées de run.
+4. **Pipelines explicites** : ajouter une commande unique
+   `sqli1b validate`, `train`, `evaluate`, `quantize` avec état résumé.
+5. **Tests d'intégration séparés** : conserver les tests unitaires rapides;
+   marquer les tests nécessitant GPU, datasets ou artefacts GGUF.
+6. **Schéma de sortie versionné** : ajouter une version dans les prédictions
+   et rejeter toute sortie sans les neuf sections attendues.
+7. **Traçabilité des expériences** : exporter à chaque run les versions
+   Python/torch/transformers/peft, le SHA256 des données et la configuration
+   effective de décodage.
+8. **Benchmark externe gelé** : ne jamais le transformer en set de réglage;
+   conserver séparés les benchmarks de développement et de confirmation.
+
+## Documentation détaillée
+
+- [Spécification](SPEC.md)
+- [Carte du modèle](MODEL_CARD.md)
+- [Scoring et anti-leak](benchmark-v2/README.md)
+- [Protocole pilote v30](kernel-v30/README.md)
+- [Fallback v28-opt2](kernel-v28-opt2/README.md)
+- [Quantification GGUF](quantisation/README.md)

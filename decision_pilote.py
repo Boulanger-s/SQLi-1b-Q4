@@ -107,8 +107,13 @@ def main():
     ap.add_argument("meta_v30")
     ap.add_argument("--meta-opt2", default=None)
     a = ap.parse_args()
-    v30 = json.load(open(a.meta_v30))
-    opt2 = json.load(open(a.meta_opt2)) if a.meta_opt2 else None
+    with open(a.meta_v30, encoding="utf-8") as f:
+        v30 = json.load(f)
+    if a.meta_opt2:
+        with open(a.meta_opt2, encoding="utf-8") as f:
+            opt2 = json.load(f)
+    else:
+        opt2 = None
     d = decider(v30, opt2)
     print(json.dumps(d, ensure_ascii=False, indent=2))
     return 0 if d["verdict"] in ("V30_GAGNE", "V28_OPT2") else 2

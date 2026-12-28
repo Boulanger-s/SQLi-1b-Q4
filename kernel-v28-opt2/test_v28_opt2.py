@@ -61,16 +61,18 @@ check(k.run_config({"PILOT": "1"}) == v30.run_config({"PILOT": "1"}),
 
 # Meme sous-ensemble d'eval 200 que v30 sur les donnees reelles v16 :
 # l'A/B compare les memes cas, pas deux tirages.
-gold = [json.loads(l) for l in
-        open(HERE.parent / "dataset-v16" / "eval.jsonl") if l.strip()]
-ids_opt2 = [r["id"] for r in k.select_eval_subset(gold, 200)]
-ids_v30 = [r["id"] for r in v30.select_eval_subset(gold, 200)]
-check(ids_opt2 == ids_v30 and len(ids_opt2) == 200,
-      "eval pilote 200 : ids identiques v30/opt2 sur v16 reel")
-from collections import Counter
-check(Counter(r["label"] for r in k.select_eval_subset(gold, 200))
-      == {"positif": 66, "negatif": 67, "incertain": 67},
-      "eval pilote stratifie 66/67/67")
+dataset_eval = HERE.parent / "dataset-v16" / "eval.jsonl"
+if dataset_eval.exists():
+    with dataset_eval.open(encoding="utf-8") as f:
+        gold = [json.loads(l) for l in f if l.strip()]
+    ids_opt2 = [r["id"] for r in k.select_eval_subset(gold, 200)]
+    ids_v30 = [r["id"] for r in v30.select_eval_subset(gold, 200)]
+    check(ids_opt2 == ids_v30 and len(ids_opt2) == 200,
+          "eval pilote 200 : ids identiques v30/opt2 sur v16 reel")
+    from collections import Counter
+    check(Counter(r["label"] for r in k.select_eval_subset(gold, 200))
+          == {"positif": 66, "negatif": 67, "incertain": 67},
+          "eval pilote stratifie 66/67/67")
 
 # Scoring identique v30 (meme parseur, memes sections)
 txt = "\n".join(f"{s} : x" for s in k.EVAL_SECTIONS)

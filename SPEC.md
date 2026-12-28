@@ -15,3 +15,6 @@
 - Sources de données : cas synthétiques, labos réécrits, motifs de
   writeups publics réécrits — uniquement des sources légales, aucun
   endpoint réel, aucune donnée réelle.
+- Publication : poids, datasets complets et GGUF ne sont pas livrés dans ce
+  dépôt tant que les gates de reproductibilité et de distribution ne sont pas
+  satisfaits.
