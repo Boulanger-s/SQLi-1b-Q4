@@ -1,137 +1,189 @@
+<div align="center">
+
 # SQLi-1B
 
-**Un micro-modèle de recherche, conçu pour lire des preuves d'injection SQL
-et produire une analyse structurée en français — entièrement hors ligne.**
+### Le petit modèle local qui analyse les injections SQL, en français
 
-SQLi-1B vise une base open-weights de 1,5 milliard de paramètres au maximum,
-une sortie en neuf sections fixes et des artefacts GGUF compatibles avec
-llama.cpp, Ollama et LM Studio. Le projet ne fournit pas de scanner, ne lance
-aucune requête et ne remplace pas un test d'intrusion autorisé.
+**Il lit des preuves, il rend un verdict clair, toujours dans le même format.
+Il tourne sur un ordinateur ordinaire, sans cloud, sans envoyer vos données
+à personne.**
 
-> **État du projet :** laboratoire de fine-tuning et de reproductibilité, pas
-> encore une distribution modèle prête pour la production. Les poids,
-> datasets complets et réponses benchmark ne sont pas publiés dans ce dépôt.
+`1,5 milliard de paramètres` · `fichier de moins de 1,2 Go` · `100 % hors ligne`
 
-## Ce qu'il produit
+</div>
 
-À partir d'une requête de contrôle, d'une requête de test et d'observations,
-le modèle doit rendre :
+---
 
-1. Verdict : positif, négatif ou incertain
-2. Famille d'injection
-3. Preuve décisive
-4. Raisonnement
-5. Signaux trompeurs écartés
-6. Impact potentiel
-7. Confiance et conditions de changement
-8. Prochaine vérification
-9. Correctif recommandé
+## C'est quoi, ce projet ?
 
-Le format stable rend les réponses comparables et permet un scoring
-déterministe, tout en conservant une sortie lisible pour un humain.
+La plupart des IA sont énormes, généralistes, et vivent dans le cloud :
+vos données partent chez un tiers, et les réponses changent de forme à
+chaque fois.
 
-## Résultats à interpréter correctement
+SQLi-1B fait l'inverse. C'est un **petit modèle spécialisé dans une seule
+tâche** : analyser des preuves d'injection SQL — la faille qui permet de
+faire parler une base de données — et dire, preuves à l'appui, si la faille
+est réelle ou non.
 
-Les résultats internes rapportés portent sur des cas synthétiques tenus à
-l'écart de l'entraînement. Ils ne constituent pas un benchmark public ni une
-preuve de généralisation sur des applications réelles.
+On lui donne un cas : une requête normale, une requête de test, et ce que
+le site a répondu. Il répond toujours de la même façon, en français, en
+**9 sections** :
 
-| Résultat interne | Portée |
-|---|---|
-| Verdict exact : 600/600 | Évaluation synthétique |
-| Type exact sur positifs : 200/200 | Sous-échantillon synthétique |
-| Format neuf sections : 600/600 | Contrôle de structure |
-| Faux positifs : 0/400 | Sur les négatifs + incertains du jeu interne |
+1. **Verdict** — faille démontrée, réfutée, ou impossible à trancher
+2. **Type** — union, boolean, error, time, second-order
+3. **Preuve décisive** — l'élément qui tranche, cité
+4. **Raisonnement** — pourquoi cette preuve conclut, ou non
+5. **Signaux trompeurs écartés** — les leurres présents dans le cas
+6. **Impact potentiel** — ce que la faille permettrait, en labo
+7. **Confiance** — et ce qui la ferait changer
+8. **Prochaine vérification** — le test qui lèverait le doute
+9. **Correctif** — comment réparer
 
-Le benchmark externe unique reste une étape nécessaire avant toute
-affirmation de performance terrain.
+Toujours le même format : les réponses se comparent, se notent
+automatiquement et s'intègrent facilement à d'autres outils.
 
-## Démarrer localement
+## Ce qu'on a fait
 
-```bash
-# Scorer un benchmark
-cd benchmark-v2
-python3 score_benchmark.py GOLD.jsonl PREDICTIONS.jsonl \
-  --out-json report.json --out-md report.md --strict
+- **Entraîné un modèle de 1,5 milliard de paramètres** (base
+  Qwen2.5-1.5B-Instruct) sur des cas d'injection SQL de laboratoire :
+  des cas positifs, des cas négatifs piégeux où le signal tentant est en
+  fait réfuté, et des cas incertains où la bonne réponse est « on ne peut
+  pas trancher ».
+- **Compressé le modèle en fichier GGUF** de moins de 1,2 Go, le format
+  qui tourne avec llama.cpp, LM Studio ou Ollama sur un CPU ordinaire.
+- **Mesuré le modèle quatre fois, de quatre façons différentes**, et
+  publié les quatre résultats — y compris les mauvais. C'est la règle du
+  projet : on montre tout, on n'embellit rien.
 
-# Tests unitaires disponibles
-python3 -m unittest discover -s benchmark-v2/tests -v
-python3 test_decision_pilote.py
-python3 kernel-v30/test_v30.py
-python3 kernel-v28-opt2/test_v28_opt2.py
-python3 kernel-gguf-cpu/test_kernel_gguf_cpu.py
-python3 quantisation/test_quantisation.py
+## Les résultats, en toute honnêteté
+
+| Test | Cas | Verdict juste | Type juste | Faux positifs |
+|---|---:|---:|---:|---:|
+| Nos cas d'entraînement, format habituel | 600 | **100 %** | **100 %** | **0** |
+| Même style de cas, modèle compressé (GGUF Q6) | 90 | 92,2 % | 60 % | 1 |
+| Labo TryHackMe, cas formulés autrement | 18 | 27,8 % | 10 % | 0 |
+| Cas d'un autre jeu, jamais vu à l'entraînement | 200 | 33,5 % | 3,0 % | 0 |
+
+**Ce que ça veut dire, simplement :**
+
+- Sur des cas qui ressemblent à son entraînement, le modèle est excellent :
+  verdict et type toujours justes, aucun faux positif sur 600 cas.
+- La compression en GGUF garde l'essentiel du verdict (92,2 %) mais abîme
+  la reconnaissance du type d'injection (60 %).
+- Sur des cas formulés différemment, comme ceux d'un vrai labo
+  d'entraînement, **le modèle ne suit pas encore** : il répond « négatif »
+  par défaut et rate la plupart des failles. C'est mesuré, c'est écrit
+  ici, et c'est exactement ce qu'on est en train de corriger.
+- Le point constant partout : **il crie très rarement au loup**. Les faux
+  positifs restent rares ou nuls dans les quatre tests.
+
+Aucun test public externe n'a encore été passé, et le modèle n'a pas été
+comparé à d'autres sur les mêmes cas : on ne prétend donc pas qu'il est
+le meilleur. On montre où il en est, chiffres à l'appui.
+
+## À quoi ça sert
+
+- **S'entraîner en labo** : comprendre, cas par cas, ce qui prouve une
+  injection SQL et ce qui n'est qu'un leurre.
+- **Documenter un audit autorisé** : trier des observations recueillies
+  dans un périmètre écrit et autorisé, avec des rapports toujours dans le
+  même format.
+- **Former** : montrer pourquoi un signal conclut, ou pourquoi il ne
+  conclut pas.
+- **Construire la suite** : SQLi-1B est le premier d'une famille de petits
+  modèles spécialisés, un par type de faille, qui tourneront ensemble en
+  local.
+
+## Les fichiers du modèle
+
+Quatre versions compressées ont été produites et vérifiées (taille et
+empreinte SHA256 contrôlées). **Elles ne sont pas encore publiées.**
+
+| Version | Taille | État |
+|---|---:|---|
+| Q4_K_M + imatrix | 0,99 Go | produite, non publiée, non testée |
+| Q5_K_M | 1,13 Go | produite, non publiée, non testée |
+| Q5_K_M + imatrix | 1,13 Go | produite, non publiée, non testée |
+| Q6 mixte + imatrix | 1,16 Go | produite, non publiée, **la seule testée** |
+
+Le modèle, les données d'entraînement et les réponses des tests ne sont
+pas dans ce dépôt.
+
+## Exemple de réponse
+
+```text
+1. Verdict : positif
+2. Type : boolean
+3. Preuve décisive : la réponse change de façon reproductible entre la
+   condition vraie et la condition fausse, à requête par ailleurs identique.
+4. Raisonnement : seule la valeur logique injectée change, et le contenu
+   suit cette valeur : le paramètre est bien interprété en SQL.
+5. Signaux trompeurs écartés : une lenteur ponctuelle, non reproductible,
+   ne prouve rien.
+6. Impact potentiel : en labo, lecture des données caractère par caractère.
+7. Confiance : élevée. Elle chuterait si la différence disparaissait
+   à la répétition.
+8. Prochaine vérification : répéter la paire vrai/faux trois fois.
+9. Correctif : requêtes paramétrées et compte applicatif en moindre privilège.
 ```
 
-Certains tests nécessitent des datasets privés ou des artefacts GGUF absents
-du dépôt. Ils passent alors en mode de vérification locale limitée.
+## Comment on l'a fait
 
-## Architecture du dépôt
+- **Données** : des cas de laboratoire fabriqués pour l'entraînement,
+  preuves lisibles présentées en paires (requête normale / requête de
+  test), pièges volontaires, cas incertains assumés.
+- **Entraînement** : ajustement léger du modèle de base (QLoRA), avec des
+  garde-fous : petit test avant chaque gros entraînement, sauvegardes
+  fréquentes, arrêt et analyse dès qu'un entraînement déraille.
+- **Contrôles anti-triche** : avant chaque entraînement, on vérifie que
+  les cas d'entraînement ne recouvrent pas les tests réservés. Les tests
+  ne servent jamais à entraîner.
+- **Compression** : conversion en GGUF avec calibration, puis contrôle de
+  la taille, du format des réponses et des faux positifs avant d'annoncer
+  le moindre score.
 
-| Dossier | Responsabilité |
+## Ce que ça va donner
+
+La prochaine étape est claire : **apprendre au modèle à reconnaître les
+failles quand elles sont formulées autrement** — formulations variées et
+motifs tirés des labos d'entraînement connus, réécrits en cas originaux.
+Le juge sera un jeu de cas mis de côté, jamais utilisé à l'entraînement.
+Ensuite : test externe unique, publication des fichiers du modèle, et les
+prochains petits modèles spécialisés de la famille.
+
+Le détail est dans [`ROADMAP.md`](ROADMAP.md).
+
+## Limites, franchement
+
+- Le modèle reconnaît très bien les cas qui ressemblent à son
+  entraînement, **beaucoup moins bien les autres** — les chiffres
+  ci-dessus le montrent.
+- C'est un **analyseur de preuves, pas un scanner** : il ne lance aucune
+  requête, il lit ce qu'on lui donne.
+- Il ne remplace ni un test d'intrusion autorisé, ni le jugement humain.
+- À utiliser uniquement sur des systèmes que vous possédez ou pour
+  lesquels vous avez une **autorisation écrite**.
+
+## Dans ce dépôt
+
+| Dossier | Contenu |
 |---|---|
-| `benchmark-v2/` | Scoring déterministe, rapports et garde-fous anti-leak |
-| `docs/` | Génération et documentation des datasets/benchmarks |
-| `variants/` | Expériences d'entraînement v06–v29 |
-| `kernel-v30/` | Variante pilote principale et protocole A/B |
-| `kernel-v28-opt2/` | Fallback dense corrigé pour comparaison |
-| `quantisation/` | Estimation, fusion, calibration, GGUF et gates |
-| `kernel-gguf-cpu/` | Fabrication GGUF autonome sur session CPU |
-| `tools/` | Unsloth, DPO, quantification comparative et tracking |
+| `kernel-v30/`, `kernel-v28-opt2/` | Scripts d'entraînement |
+| `kernel-gguf-cpu/` | Conversion du modèle en GGUF |
+| `quantisation/` | Compression et contrôles qualité |
+| `benchmark-v2/` | Notation automatique des réponses |
+| `SPEC.md`, `MODEL_CARD.md` | Description du projet et du modèle |
+| `ROADMAP.md`, `CONTRIBUTING.md` | La suite, et comment contribuer |
 
-## Protocole de décision
+## Licence
 
-1. Séparer train, dev, évaluation et benchmark avant toute expérience.
-2. Utiliser l'évaluation interne pour corriger le pipeline et calibrer.
-3. Comparer les candidats pilote sur les mêmes cas et les mêmes seeds.
-4. Lire les faux positifs avant le score global.
-5. N'exécuter le benchmark externe gelé qu'une fois par version gagnante.
-6. Quantifier seulement après le choix du modèle, jamais sur le benchmark.
+Le code de ce dépôt est sous licence MIT (voir [`LICENSE`](LICENSE)).
+Le modèle de base Qwen2.5-1.5B-Instruct garde sa propre licence.
 
-Le script `decision_pilote.py` applique les critères de passage v30/v28-opt2
-et classe le résultat en `V30_GAGNE`, `V28_OPT2`, `INCONCLUSIF` ou `BLOQUE`.
+---
 
-```bash
-python3 decision_pilote.py meta_pilot.json \
-  --meta-opt2 meta_pilot_opt2.json
-```
+<div align="center">
 
-## Limites et usage autorisé
+**SQLi-1B — petit modèle, verdict clair, chiffres honnêtes.**
 
-- Aucun cas réel ou endpoint live n'est inclus dans les données.
-- Les prompts synthétiques peuvent surestimer la robustesse au bruit réel.
-- Le modèle classe des preuves : il ne détecte pas automatiquement un réseau,
-  n'envoie aucune requête et ne remplace pas une validation humaine.
-- Utiliser uniquement les analyses sur des systèmes possédés ou explicitement
-  autorisés.
-
-## Recommandations techniques
-
-Ces améliorations sont prioritaires pour rendre le projet plus industriel :
-
-1. **CI légère et reproductible** : publier un workflow qui exécute les tests
-   CPU et compile tous les scripts, sans dépendre des datasets privés.
-2. **Packager les modules Python** : remplacer les imports par chemin
-   ad hoc par un package installable (`pyproject.toml`) et des CLI cohérentes.
-3. **Typage minimal des métadonnées** : modèles Pydantic/dataclasses pour
-   valider les champs `eval_scores`, les seuils et les métadonnées de run.
-4. **Pipelines explicites** : ajouter une commande unique
-   `sqli1b validate`, `train`, `evaluate`, `quantize` avec état résumé.
-5. **Tests d'intégration séparés** : conserver les tests unitaires rapides;
-   marquer les tests nécessitant GPU, datasets ou artefacts GGUF.
-6. **Schéma de sortie versionné** : ajouter une version dans les prédictions
-   et rejeter toute sortie sans les neuf sections attendues.
-7. **Traçabilité des expériences** : exporter à chaque run les versions
-   Python/torch/transformers/peft, le SHA256 des données et la configuration
-   effective de décodage.
-8. **Benchmark externe gelé** : ne jamais le transformer en set de réglage;
-   conserver séparés les benchmarks de développement et de confirmation.
-
-## Documentation détaillée
-
-- [Spécification](SPEC.md)
-- [Carte du modèle](MODEL_CARD.md)
-- [Scoring et anti-leak](benchmark-v2/README.md)
-- [Protocole pilote v30](kernel-v30/README.md)
-- [Fallback v28-opt2](kernel-v28-opt2/README.md)
-- [Quantification GGUF](quantisation/README.md)
+</div>
